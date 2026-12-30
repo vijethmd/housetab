@@ -1,0 +1,143 @@
+rules_version = '2';
+
+// Data layout
+//   users/{uid}                    private profile
+//   users/{uid}/expenses/{id}      every expense that person paid
+//   houses/{id}                    name, invite code, who lives there
+//   houses/{id}/expenses/{id}      copies of the expenses added to the house
+//   invites/{code}                 maps an invite code to a house id
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    function housePath(id) {
+      return /databases/$(database)/documents/houses/$(id);
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function validName(value) {
+      return value is string && value.size() > 0 && value.size() <= 40;
+    }
+    function validCurrency(value) {
+      return value is string && value.matches('^[A-Z]{3}$');
+    }
+    function validCode(value) {
+      return value is string && value.matches('^[A-Z2-9]{6}$');
+    }
+    function validExpense(e) {
+      return e.keys().hasOnly(['userId', 'houseId', 'amount', 'title', 'category', 'day', 'createdAt'])
+        && e.userId == me()
+        && (e.houseId == null || e.houseId is string)
+        && e.amount is int && e.amount > 0 && e.amount <= 100000000000
+        && e.title is string && e.title.size() <= 80
+        && e.category is string && e.category.size() <= 20
+        && e.day is string && e.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && e.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && me() == userId;
+      allow create, update: if signedIn() && me() == userId
+        && request.resource.data.keys().hasOnly(['name', 'currency', 'createdAt'])
+        && validName(request.resource.data.name)
+        && validCurrency(request.resource.data.currency);
+
+      match /expenses/{expenseId} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if signedIn() && me() == userId
+          && validExpense(request.resource.data);
+      }
+    }
+
+    match /invites/{code} {
+      // Codes can be looked up one at a time but never listed.
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && validCode(code)
+        && request.resource.data.keys().hasOnly(['houseId'])
+        && getAfter(housePath(request.resource.data.houseId)).data.ownerId == me()
+        && getAfter(housePath(request.resource.data.houseId)).data.inviteCode == code;
+      allow delete: if signedIn()
+        && get(housePath(resource.data.houseId)).data.ownerId == me();
+    }
+
+    match /houses/{houseId} {
+      function onlyMyNameChanges() {
+        return request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
+          && validName(request.resource.data.names[me()]);
+      }
+      // Joining needs the current invite code. It is stored per person, so an
+      // old code left behind by someone else can never be reused.
+      function joins() {
+        return !(me() in resource.data.memberIds)
+          && changed().hasOnly(['memberIds', 'people', 'names', 'joinCodes'])
+          && request.resource.data.joinCodes.diff(resource.data.joinCodes).affectedKeys().hasOnly([me()])
+          && request.resource.data.joinCodes[me()] == resource.data.inviteCode
+          && request.resource.data.memberIds == resource.data.memberIds.concat([me()])
+          && request.resource.data.memberIds.size() <= 20
+          && request.resource.data.people == (me() in resource.data.people
+              ? resource.data.people
+              : resource.data.people.concat([me()]))
+          && onlyMyNameChanges();
+      }
+      // An owner who leaves hands the house to someone who still lives there.
+      function leaves() {
+        return me() in resource.data.memberIds
+          && changed().hasOnly(['memberIds', 'ownerId'])
+          && request.resource.data.memberIds == resource.data.memberIds.removeAll([me()])
+          && (resource.data.ownerId != me()
+              ? request.resource.data.ownerId == resource.data.ownerId
+              : (request.resource.data.memberIds.size() == 0
+                 || request.resource.data.ownerId in request.resource.data.memberIds));
+      }
+      function renamesSelf() {
+        return me() in resource.data.memberIds
+          && changed().hasOnly(['names'])
+          && onlyMyNameChanges();
+      }
+      // Owners manage the house and can remove people, but not add them.
+      function ownerEdits() {
+        return resource.data.ownerId == me()
+          && changed().hasOnly(['name', 'currency', 'inviteCode', 'memberIds'])
+          && me() in request.resource.data.memberIds
+          && resource.data.memberIds.hasAll(request.resource.data.memberIds)
+          && validName(request.resource.data.name)
+          && validCurrency(request.resource.data.currency)
+          && validCode(request.resource.data.inviteCode);
+      }
+
+      allow read: if signedIn() && me() in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'currency', 'ownerId', 'inviteCode',
+             'memberIds', 'people', 'names', 'joinCodes', 'createdAt'])
+        && validName(request.resource.data.name)
+        && validCurrency(request.resource.data.currency)
+        && validCode(request.resource.data.inviteCode)
+        && request.resource.data.ownerId == me()
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.people == [me()]
+        && request.resource.data.names.keys().hasOnly([me()])
+        && validName(request.resource.data.names[me()])
+        && request.resource.data.joinCodes.keys().hasOnly([me()]);
+      allow update: if signedIn() && (joins() || leaves() || renamesSelf() || ownerEdits());
+
+      match /expenses/{expenseId} {
+        function livesHere() {
+          return signedIn() && me() in get(housePath(houseId)).data.memberIds;
+        }
+        function validHere() {
+          return validExpense(request.resource.data) && request.resource.data.houseId == houseId;
+        }
+        allow read: if livesHere();
+        allow create: if livesHere() && validHere();
+        allow update: if livesHere() && resource.data.userId == me() && validHere();
+        allow delete: if livesHere() && resource.data.userId == me();
+      }
+    }
+  }
+}
