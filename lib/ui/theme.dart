@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Quick to start, gentle to settle. Used for every movement in the app.
 const easeOut = Cubic(0.23, 1, 0.32, 1);
@@ -121,6 +123,18 @@ extension PaletteOf on BuildContext {
 Color inkOn(Color background) =>
     background.computeLuminance() > 0.24 ? const Color(0xFF0B0B0B) : const Color(0xFFFFFFFF);
 
+/// Keeps the clock and battery readable over [top], the colour at the top of the
+/// screen. Browsers paint that strip themselves, so they are told the colour.
+SystemUiOverlayStyle statusBarOver(Color top) {
+  final style = ThemeData.estimateBrightnessForColor(top) == Brightness.dark
+      ? SystemUiOverlayStyle.light
+      : SystemUiOverlayStyle.dark;
+  return kIsWeb ? style.copyWith(statusBarColor: top) : style;
+}
+
+/// Phones supply a font. A website has to bring its own.
+const _font = kIsWeb ? 'HouseTab' : null;
+
 ThemeData buildTheme(Brightness brightness) {
   final p = brightness == Brightness.light ? Palette.light : Palette.dark;
   final scheme = ColorScheme.fromSeed(seedColor: Palette.light.accent, brightness: brightness).copyWith(
@@ -132,7 +146,7 @@ ThemeData buildTheme(Brightness brightness) {
     outlineVariant: p.line,
     error: p.danger,
   );
-  final base = ThemeData(brightness: brightness, colorScheme: scheme);
+  final base = ThemeData(brightness: brightness, colorScheme: scheme, fontFamily: _font);
   final text = base.textTheme
       .copyWith(
         displaySmall: const TextStyle(
@@ -168,7 +182,7 @@ ThemeData buildTheme(Brightness brightness) {
           letterSpacing: -0.1,
         ),
       )
-      .apply(bodyColor: p.ink, displayColor: p.ink);
+      .apply(bodyColor: p.ink, displayColor: p.ink, fontFamily: _font);
   final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
   OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),

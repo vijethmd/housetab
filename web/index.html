@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <title>HouseTab</title>
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <meta name="description" content="Track what you spend and what your house spends.">
+
+  <!-- The app keeps this in step with whatever is at the top of the screen. -->
+  <meta id="flutterweb-theme" name="theme-color" content="#17255a">
+
+  <!-- On an iPhone's Home Screen -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="HouseTab">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <!-- When someone sends the link -->
+  <meta property="og:title" content="HouseTab">
+  <meta property="og:description" content="One running total for everyone at home">
+  <meta property="og:image" content="https://housetab.web.app/icons/Icon-512.png">
+
+  <style>
+    /* The page shows below the app on phones without a home button, so once the
+       app is open it matches the bottom bar. */
+    :root { --bottom: #17255a; }
+    .ready { --bottom: #fff; }
+    @media (prefers-color-scheme: dark) { .ready { --bottom: #161c30; } }
+    html, body, #bottom { background: var(--bottom); }
+    #splash, #top { background: #17255a; }
+
+    /* Safari continues the colour of whatever is fixed to the edges of the page
+       behind the clock and its own toolbar. These bars only tell it which colour.
+       They are the smallest and faintest it notices, mostly off the screen, and
+       taps go through them. */
+    #top, #bottom { position: fixed; left: 0; right: 0; height: 12px; z-index: 2; opacity: .12; pointer-events: none; }
+    #top { top: -7px; }
+    #bottom { bottom: -7px; }
+
+    #splash { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; transition: opacity .25s ease-out; }
+    #splash p { position: absolute; bottom: 14vh; margin: 0 32px; max-width: 320px; text-align: center; color: #b4c0ec; font: 15px/1.4 system-ui, sans-serif; }
+    #late { opacity: 0; animation: late .3s 12s forwards; }
+    @keyframes late { to { opacity: 1; } }
+    .ready #splash { opacity: 0; pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) { #splash { transition: none; } }
+  </style>
+</head>
+<body>
+  <div id="top"></div>
+  <div id="bottom"></div>
+  <div id="splash">
+    <svg width="172" height="148" viewBox="0 0 172 147.92" aria-hidden="true">
+      <path fill="#2a3c86" d="M120.4 8.88H135.88V50.29H120.4z"/>
+      <path fill="#3b50a6" d="M86 0L172 59.17H0z"/>
+      <path fill="#2a3c86" d="M13.76 59.17H158.24V147.92H13.76z"/>
+      <rect fill="#f47230" x="24.36" y="69.87" width="26.97" height="26.97" rx="2"/>
+      <path stroke="#2a3c86" stroke-width="2.16" d="M37.84 69.87v26.97M24.36 83.36h26.97"/>
+      <rect fill="#00b894" x="72.52" y="69.87" width="26.97" height="26.97" rx="2"/>
+      <path stroke="#2a3c86" stroke-width="2.16" d="M86 69.87v26.97M72.52 83.36h26.97"/>
+      <rect fill="#f2a600" x="120.68" y="69.87" width="26.97" height="26.97" rx="2"/>
+      <path stroke="#2a3c86" stroke-width="2.16" d="M134.16 69.87v26.97M120.68 83.36h26.97"/>
+      <rect fill="#1d2b66" x="24.36" y="110.25" width="26.97" height="26.97" rx="2"/>
+      <path stroke="#2a3c86" stroke-width="2.16" d="M37.84 110.25v26.97M24.36 123.73h26.97"/>
+      <path fill="#1d2b66" d="M74.67 147.92V118.08a3 3 0 0 1 3-3H94.33a3 3 0 0 1 3 3V147.92z"/>
+      <circle fill="#b4c0ec" cx="91.93" cy="132.5" r="1.62"/>
+      <rect fill="#1d2b66" x="120.68" y="110.25" width="26.97" height="26.97" rx="2"/>
+      <path stroke="#2a3c86" stroke-width="2.16" d="M134.16 110.25v26.97M120.68 123.73h26.97"/>
+    </svg>
+    <p id="late">Still opening. Check your connection, then reload the page.</p>
+    <noscript><style>#late { display: none; }</style><p>HouseTab needs JavaScript. Turn it on in your browser's settings, then reload the page.</p></noscript>
+  </div>
+  <script>
+    new MutationObserver(() => {
+      const { content } = document.querySelector('meta[name=theme-color]') ?? {};
+      if (content) document.getElementById('top').style.background = content;
+    }).observe(document.head, { subtree: true, childList: true, attributeFilter: ['content'] });
+
+    addEventListener('flutter-first-frame', () => {
+      document.documentElement.classList.add('ready');
+      setTimeout(() => document.getElementById('splash').remove(), 300);
+      navigator.serviceWorker?.ready.then(({ active }) =>
+        active.postMessage([document.baseURI, ...performance.getEntriesByType('resource').map(({ name }) => name)]));
+    });
+    // Not while you work on the app: it would show you the version from last time.
+    if (location.hostname !== 'localhost') navigator.serviceWorker?.register('sw.js');
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

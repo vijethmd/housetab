@@ -15,37 +15,61 @@ import 'ui/widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await connectToDatabase();
-  runApp(
-    HouseTabApp(
-      state: AppState(
-        auth: FirebaseAuth.instance,
-        db: FirebaseFirestore.instance,
-        defaultCurrency: currencyForLocale(PlatformDispatcher.instance.locale.toString()),
-      ),
-    ),
+  final state = AppState(
+    auth: FirebaseAuth.instance,
+    db: FirebaseFirestore.instance,
+    defaultCurrency: currencyForLocale(PlatformDispatcher.instance.locale.toString()),
   );
+  if (kIsWeb) _keepLoadingScreenUntilReady(state);
+  runApp(HouseTabApp(state: state));
+}
+
+/// The website's loading screen goes away when the app draws for the first time,
+/// so this waits until there is something to see.
+void _keepLoadingScreenUntilReady(AppState state) {
+  final binding = WidgetsBinding.instance..deferFirstFrame();
+  void check() {
+    if (state.status == SessionStatus.loading) return;
+    state.removeListener(check);
+    binding.allowFirstFrame();
+  }
+
+  state.addListener(check);
 }
 
 /// Connects to your Firebase project, or to the test database on this computer
 /// when there isn't one yet or the app is run with `--dart-define=LOCAL=true`.
 Future<void> connectToDatabase() async {
   const local = bool.fromEnvironment('LOCAL');
-  final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-  final cloud = isAndroid ? CloudDatabase.android : CloudDatabase.ios;
-  if (cloud != null && !local) {
-    await Firebase.initializeApp(options: cloud);
-    return;
-  }
+  final (platform, cloud) = kIsWeb
+      ? ('web', CloudDatabase.web)
+      : defaultTargetPlatform == TargetPlatform.android
+      ? ('android', CloudDatabase.android)
+      : ('ios', CloudDatabase.ios);
+  final useCloud = cloud != null && !local;
   await Firebase.initializeApp(
-    options: FirebaseOptions(
-      apiKey: 'local-only',
-      appId: '1:1234567890:${isAndroid ? 'android' : 'ios'}:0000000000000000',
-      messagingSenderId: '1234567890',
-      projectId: 'demo-housetab',
-    ),
+    options: useCloud
+        ? cloud
+        : FirebaseOptions(
+            apiKey: 'local-only',
+            appId: '1:1234567890:$platform:0000000000000000',
+            messagingSenderId: '1234567890',
+            projectId: 'demo-housetab',
+          ),
   );
+  if (kIsWeb) {
+    // The apps keep unsent expenses by themselves. A browser forgets them when
+    // the page closes, unless it is asked not to. Computers can be shared, so
+    // nothing is kept on those.
+    final onPhone = const {TargetPlatform.iOS, TargetPlatform.android}.contains(defaultTargetPlatform);
+    FirebaseFirestore.instance.settings = Settings(
+      persistenceEnabled: onPhone,
+      webPersistentTabManager: onPhone ? const WebPersistentMultipleTabManager() : null,
+    );
+  }
+  if (useCloud) return;
   // 10.0.2.2 is how the Android emulator reaches the computer it runs on.
-  final host = isAndroid ? '10.0.2.2' : 'localhost';
+  final host = platform == 'android' ? '10.0.2.2' : 'localhost';
   await FirebaseAuth.instance.useAuthEmulator(host, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(host, 8088);
 }
@@ -61,6 +85,7 @@ class HouseTabApp extends StatelessWidget {
     child: MaterialApp(
       title: 'HouseTab',
       debugShowCheckedModeBanner: false,
+      color: Palette.light.night,
       scaffoldMessengerKey: messengerKey,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),

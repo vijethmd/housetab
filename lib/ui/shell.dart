@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'expense_sheet.dart';
 import 'home_screen.dart';
@@ -49,14 +48,13 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final onNight = _tab == AppTab.expenses || _tab == AppTab.house;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return PopScope(
       canPop: _tab == AppTab.expenses,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _go(AppTab.expenses);
       },
       child: AnnotatedRegion(
-        value: onNight || dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        value: statusBarOver(onNight ? context.colors.night : context.colors.page),
         child: Scaffold(
           body: IndexedStack(
             index: _tab.index,
@@ -127,30 +125,32 @@ class _BottomBar extends StatelessWidget {
           top: false,
           child: SizedBox(
             height: 68,
-            child: Row(
-              children: [
-                item(AppTab.expenses),
-                item(AppTab.reports),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: PressScale(
-                    child: SizedBox.square(
-                      dimension: 52,
-                      child: IconButton.filled(
-                        tooltip: 'Add expense',
-                        onPressed: onAdd,
-                        style: IconButton.styleFrom(
-                          backgroundColor: c.button,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: PageWidth(
+              child: Row(
+                children: [
+                  item(AppTab.expenses),
+                  item(AppTab.reports),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: PressScale(
+                      child: SizedBox.square(
+                        dimension: 52,
+                        child: IconButton.filled(
+                          tooltip: 'Add expense',
+                          onPressed: onAdd,
+                          style: IconButton.styleFrom(
+                            backgroundColor: c.button,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          icon: const Icon(Icons.add, size: 28, color: Colors.white),
                         ),
-                        icon: const Icon(Icons.add, size: 28, color: Colors.white),
                       ),
                     ),
                   ),
-                ),
-                item(AppTab.house),
-                item(AppTab.you),
-              ],
+                  item(AppTab.house),
+                  item(AppTab.you),
+                ],
+              ),
             ),
           ),
         ),

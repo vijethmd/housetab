@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../data/period.dart';
+import '../firebase_options.dart';
 import 'house_art.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -295,7 +296,10 @@ class _Invite extends StatelessWidget {
                 builder: (context) => OutlinedButton.icon(
                   onPressed: () => SharePlus.instance.share(
                     ShareParams(
-                      text: 'Join ${house.name} on HouseTab with the invite code ${house.inviteCode}',
+                      text: [
+                        'Join ${house.name} on HouseTab with the invite code ${house.inviteCode}',
+                        ?CloudDatabase.website,
+                      ].join('\n'),
                       sharePositionOrigin: shareOrigin(context),
                     ),
                   ),

@@ -1,5 +1,14 @@
 {
   "projects": {
     "default": "housetab-83b926"
+  },
+  "targets": {
+    "housetab-83b926": {
+      "hosting": {
+        "website": [
+          "housetab"
+        ]
+      }
+    }
   }
 }

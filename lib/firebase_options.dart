@@ -18,4 +18,15 @@ class CloudDatabase {
     projectId: 'housetab-83b926',
     iosBundleId: 'com.housetab.app',
   );
+
+  static FirebaseOptions? get web => const FirebaseOptions(
+    apiKey: 'AIzaSyAiGK3gQyN0VQR1nJ_A2lqcVP7cRAgB5mA',
+    appId: '1:561360462624:web:2444ec430b6a5323752d45',
+    messagingSenderId: '561360462624',
+    projectId: 'housetab-83b926',
+    authDomain: 'housetab-83b926.firebaseapp.com',
+  );
+
+  /// Where the website is. Invites link to it.
+  static String? get website => 'https://housetab.web.app';
 }

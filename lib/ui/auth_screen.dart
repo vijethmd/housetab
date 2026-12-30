@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
+import '../data/browser.dart' if (dart.library.js_interop) '../data/browser_web.dart';
 import 'house_art.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -60,7 +61,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final people = context.colors.people;
     return AnnotatedRegion(
-      value: SystemUiOverlayStyle.light,
+      value: statusBarOver(context.colors.night),
       child: Scaffold(
         body: SingleChildScrollView(
           child: Column(
@@ -98,6 +99,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            if (inIphoneBrowserTab) const _AddToHomeScreen(),
                             Text(
                               _creating ? 'Create your account' : 'Welcome back',
                               style: context.text.headlineSmall,
@@ -191,4 +193,39 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+/// Shown before signing in, because the Home Screen version keeps its own
+/// sign-in, apart from the browser's.
+class _AddToHomeScreen extends StatelessWidget {
+  const _AddToHomeScreen();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Panel(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.ios_share, size: 22, color: context.colors.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Open it like an app', style: context.text.bodyLarge),
+                const SizedBox(height: 2),
+                Text(
+                  "Tap Share, then Add to Home Screen. If you can't see Share, tap ••• first. "
+                  'Do this now, so you only sign in once.',
+                  style: context.text.bodyMedium?.copyWith(color: context.colors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

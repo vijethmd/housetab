@@ -1,6 +1,8 @@
 # HouseTab
 
-Track what you spend and what your house spends, on Android and iPhone.
+Track what you spend and what your house spends. There's an app for Android and
+a website for iPhones, [housetab.web.app](https://housetab.web.app), and people
+using either can share a house.
 
 - Make an account, then create a house or join one with its six-character code.
 - Add an expense. It goes to the house too unless you switch that off.
@@ -42,9 +44,23 @@ It's saved as `build/app/outputs/flutter-apk/app-release.apk`. Build updates on
 the same computer each time. Phones refuse an update built on a different one
 until the old app is removed.
 
-**iPhone.** Install Xcode from the App Store and open it once so it finishes
-setting up. You don't need CocoaPods. Open `ios/Runner.xcworkspace`, pick your
-Apple account as the team under *Signing & Capabilities*, plug in the phone and run:
+**iPhone.** Open [housetab.web.app](https://housetab.web.app) in Safari, tap Share,
+then *Add to Home Screen*. If you can't see Share, tap ••• first. Then open
+HouseTab from the new icon and sign in there. It looks and works like an app,
+also without a signal.
+
+After you change something, put the new version of the website online with:
+
+```bash
+firebase deploy --only hosting
+```
+
+People see it the second time they open HouseTab.
+
+**iPhone, as a real app.** This takes more work, and only installs it on your own
+phone. Install Xcode from the App Store and open it once so it finishes setting
+up. You don't need CocoaPods. Open `ios/Runner.xcworkspace`, pick your Apple
+account as the team under *Signing & Capabilities*, plug in the phone and run:
 
 ```bash
 flutter run --release
@@ -63,7 +79,8 @@ computer instead, which is empty each time it starts.
 firebase emulators:start --project demo-housetab --only auth,firestore
 ```
 
-In another terminal, start the app in an Android emulator or iPhone simulator:
+In another terminal, start the app in an Android emulator or iPhone simulator, or
+add `-d chrome` to see the website:
 
 ```bash
 flutter run --dart-define=LOCAL=true
@@ -102,6 +119,9 @@ npm test --prefix firestore_tests
 ## Good to know
 
 - One house per person at a time, up to 20 people.
+- An iPhone signs people out of a website they haven't opened in Safari for a
+  week. HouseTab on the Home Screen stays signed in.
+- The website works on computers too, but only while they're online.
 - Changing the currency changes the symbol. Amounts aren't converted.
 - PDF reports can't show names written in scripts such as Hindi or Kannada yet.
   The app itself can.

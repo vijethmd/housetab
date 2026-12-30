@@ -4,9 +4,9 @@
 //   node tool/setup_firebase.mjs
 //
 // It creates a free Firebase project in the Google account you are signed in
-// with, registers the Android and iOS apps, turns on email sign-in, creates the
-// database with its access rules, and points the app at it. If it stops half
-// way, run it again: it carries on from where it got to.
+// with, registers the Android, iPhone and web apps, turns on email sign-in,
+// creates the database with its access rules, and points the app at it. If it
+// stops half way, run it again: it carries on from where it got to.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,26 @@ function main() {
   });
   const android = JSON.parse(appFor('ANDROID', '--package-name', 'packageName'));
   const ios = appFor('IOS', '--bundle-id', 'bundleId');
+  const web = step('Registering the website', () => {
+    const registered = inProject('apps:list', 'WEB').find((app) => app.displayName === 'HouseTab');
+    const { appId } = registered ?? inProject('apps:create', 'WEB', 'HouseTab');
+    return inProject('apps:sdkconfig', 'WEB', appId).sdkConfig;
+  });
+  const site = step('Finding the address for the website', () => {
+    // The one made for this app if there is one, otherwise the project's own.
+    const { sites } = inProject('hosting:sites:list');
+    const found = sites.find((s) => s.appId === web.appId) ?? sites[0];
+    if (!found) throw new Error('Firebase is still preparing the web address. Wait a few minutes.');
+    return found;
+  });
+  writeFileSync(settings, `${JSON.stringify({
+    projects: { default: project },
+    targets: { [project]: { hosting: { website: [site.name.split('/').pop()] } } },
+  }, null, 2)}\n`);
+  // The picture shown with a shared link needs the whole address.
+  const page = join(root, 'web', 'index.html');
+  writeFileSync(page, readFileSync(page, 'utf8')
+    .replace(/(og:image" content=")https:\/\/[^/]+/, `$1${site.defaultUrl}`));
 
   const client = android.client.find((c) => c.client_info.android_client_info.package_name === APP_ID);
   if (!client?.api_key[0]) throw new Error('Firebase is still preparing the Android app. Wait a minute.');
@@ -119,6 +139,19 @@ ${options({
     iosBundleId: APP_ID,
   })}
   );
+
+  static FirebaseOptions? get web => const FirebaseOptions(
+${options({
+    apiKey: web.apiKey,
+    appId: web.appId,
+    messagingSenderId: web.messagingSenderId,
+    projectId: project,
+    authDomain: web.authDomain,
+  })}
+  );
+
+  /// Where the website is. Invites link to it.
+  static String? get website => '${site.defaultUrl}';
 }
 `);
 
@@ -142,6 +175,8 @@ ${options({
 Your database is online. Build the app as usual, for example:
   flutter run
   flutter build apk --release
+Put the website online at ${site.defaultUrl}:
+  npx firebase-tools deploy --only hosting
 See your data at https://console.firebase.google.com/project/${project}`);
 }
 
